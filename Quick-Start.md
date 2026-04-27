@@ -1,6 +1,8 @@
 # Quick Start
 
-Add the JUnit Platform integration:
+Five minutes to your first passing test.
+
+## 1. Add the dependency
 
 ```xml
 <dependency>
@@ -13,86 +15,106 @@ Add the JUnit Platform integration:
 
 This pulls in the Insistence Layer and environment core transitively.
 
-## Bootstrap the database
+## 2. Tell Simulatest about your database
 
-Simulatest discovers your setup via Java's `ServiceLoader`. Write a plugin:
+Two files: a Java class and a one-line registration.
+
+`src/test/java/com/example/AppDatabaseSetup.java`:
 
 ```java
-public class AppPlugin implements SimulatestPlugin {
+public class AppDatabaseSetup implements SimulatestDatabaseSetup {
 
     @Override
-    public void initialize(Collection<Class<?>> testClasses) {
-        JdbcDataSource h2 = new JdbcDataSource();
-        h2.setURL("jdbc:h2:mem:app;DB_CLOSE_DELAY=-1");
-        h2.setUser("sa");
-        InsistenceLayerFactory.configure(h2);
+    public DataSource dataSource() {
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:app;DB_CLOSE_DELAY=-1");
+        ds.setUser("sa");
+        return ds;
+    }
 
-        // schema first; DDL auto-commits and can't be rolled back
-        Schema.create(InsistenceLayerFactory.requireDataSource());
+    @Override
+    public void setupSchema(DataSource ds) {
+        try (var conn = ds.getConnection(); var stmt = conn.createStatement()) {
+            stmt.execute("CREATE TABLE product (id INT PRIMARY KEY, name VARCHAR(50), price INT)");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Schema setup failed", e);
+        }
     }
 }
 ```
 
-Register it at `src/test/resources/META-INF/services/org.simulatest.environment.plugin.SimulatestPlugin`:
+`src/test/resources/META-INF/services/org.simulatest.environment.bootstrap.SimulatestDatabaseSetup`:
 
 ```
-com.example.AppPlugin
+com.example.AppDatabaseSetup
 ```
 
-## Define a world-state
+That's the entire bootstrap. Simulatest's standard `ServiceLoader`
+discovery finds the class, calls `dataSource()`, wraps the result, then
+calls `setupSchema(...)`. See [[Database Setup]] for the full
+explanation, the DI variant (omit `dataSource()` — your container
+provides it), and other schema-creation patterns (Flyway, Liquibase,
+JPA, RunScript).
 
-An environment describes what the system looks like, not what to set up. It runs once; every test that needs it shares the result.
+## 3. Define a world-state
+
+An environment describes what the system looks like, not what to set
+up. It runs once; every test that needs it shares the result.
 
 ```java
 public class StockedStoreEnvironment implements Environment {
-
     @Override
     public void run() {
         db.execute("INSERT INTO product VALUES (1, 'Widget', 1999)");
         db.execute("INSERT INTO product VALUES (2, 'Gadget', 2999)");
-        db.execute("INSERT INTO shipping_config VALUES ('standard', 500)");
     }
 }
 ```
 
-## Write tests against it
+## 4. Write tests against it
 
 ```java
 @UseEnvironment(StockedStoreEnvironment.class)
 class StoreTest {
 
-    @Test
-    void twoProductsExist() {
+    @Test void twoProductsExist() {
         assertEquals(2, db.queryInt("SELECT COUNT(*) FROM product"));
     }
 
-    @Test
-    void deleteDoesNotLeakToNextTest() {
+    @Test void deleteDoesNotLeakToNextTest() {
         db.execute("DELETE FROM product WHERE id = 1");
         assertEquals(1, db.queryInt("SELECT COUNT(*) FROM product"));
     }
 
-    @Test
-    void stillTwoProducts() {
-        // the delete above is gone
+    @Test void stillTwoProducts() {
+        // the delete from the previous test is gone — savepoint rolled back
         assertEquals(2, db.queryInt("SELECT COUNT(*) FROM product"));
     }
 }
 ```
 
-`mvn test`. Simulatest registers as a JUnit Platform TestEngine automatically.
+`mvn test`. Done.
 
 ## What just happened
 
-1. The plugin configured the Insistence Layer (a transactional sandbox around your `DataSource`)
-2. Simulatest built the environment tree and walked it depth-first
-3. Before each test, a JDBC savepoint was pushed; after each test, it was rolled back
-4. Every test saw the exact same stocked store, regardless of what previous tests did
+1. Simulatest's `ServiceLoader` discovery found `AppDatabaseSetup`
+2. Called `dataSource()`, wrapped the result in the Insistence Layer
+3. Called `setupSchema(...)` — the table is created
+4. Pushed the outer savepoint
+5. Walked the environment tree, ran your environment once
+6. Before each test, pushed a per-test savepoint
+7. After each test, rolled back to that savepoint — leaks vanish
 
-No `@Before`. No `@After`. No `DELETE FROM`. No `TRUNCATE`.
+No `@Before`. No `@After`. No `DELETE FROM`. No `TRUNCATE`. The
+savepoint *is* the cleanup.
 
 ## Next
 
-Read [[Reversible State]] to understand the savepoint mechanics, then [[Environment Trees]] for the composition model.
+- [[Database Setup]] — full picture: DI variants, schema patterns, why `setupSchema` exists
+- [[Reversible State]] — how the savepoint stack works
+- [[Environment Trees]] — the composition model
+- [[Dependency Injection]] — Spring, Guice, CDI, Quarkus
 
-For DI frameworks, see [[Dependency Injection]]. For JUnit 4, swap the dependency to `simulatest-environment-junit4` and add `@RunWith(EnvironmentJUnitRunner.class)` to your test classes; everything else stays the same.
+For JUnit 4, swap the dependency to `simulatest-environment-junit4` and
+add `@RunWith(EnvironmentJUnitRunner.class)` to your test classes;
+everything else stays the same.

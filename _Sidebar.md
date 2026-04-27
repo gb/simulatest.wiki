@@ -1,5 +1,6 @@
 **Start here**
 * [[Quick Start]]
+* [[Database Setup]]
 * [[Reversible State]]
 * [[Environment Trees]]
 

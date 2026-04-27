@@ -53,13 +53,7 @@ The result: environments are built once, tests share them, and no test can conta
 
 ## Setup
 
-One line in your plugin:
-
-```java
-InsistenceLayerFactory.configure(dataSource);
-```
-
-From this point, `InsistenceLayerFactory.requireDataSource()` returns the wrapped version. If you're using a DI framework, see [[Dependency Injection]] for how Spring, Guice, and CDI each route connections through the wrapper.
+You don't call `InsistenceLayerFactory.configure(...)` yourself in tests. Implement [[Database Setup|SimulatestDatabaseSetup]] and Simulatest does it for you, returning the wrapped `DataSource` via `InsistenceLayerFactory.requireDataSource()`. If you're using a DI framework, see [[Dependency Injection]] for how Spring, Guice, and CDI each route connections through the wrapper.
 
 ## Using it directly
 

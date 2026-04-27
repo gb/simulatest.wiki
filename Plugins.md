@@ -1,6 +1,13 @@
 # Plugins
 
-Plugins are the bootstrap mechanism. They configure the database, wire DI containers, and control how environments and tests are created.
+> **For database setup, you don't need this page.** Implement
+> [[Database Setup|SimulatestDatabaseSetup]] instead — one interface,
+> two methods, registered with one line in `META-INF/services`.
+>
+> `SimulatestPlugin` is the lower-level SPI that powers the DI plugins
+> and a few advanced cases. Read on only if you need a custom
+> `EnvironmentFactory`, a custom `EnvironmentLifecycle`, or you're
+> integrating a new DI framework.
 
 ## The interface
 
@@ -29,45 +36,22 @@ src/test/resources/META-INF/services/org.simulatest.environment.plugin.Simulates
 com.example.MyPlugin
 ```
 
-## A typical plugin
+## Coexisting with the bootstrap plugin and DI plugins
 
-Most projects need one that configures the Insistence Layer and creates the schema:
-
-```java
-public class AppPlugin implements SimulatestPlugin {
-
-    @Override
-    public void initialize(Collection<Class<?>> testClasses) {
-        JdbcDataSource ds = new JdbcDataSource();
-        ds.setURL("jdbc:h2:mem:app;DB_CLOSE_DELAY=-1");
-        ds.setUser("sa");
-        InsistenceLayerFactory.configure(ds);
-
-        AppSchema.create(InsistenceLayerFactory.requireDataSource());
-    }
-}
-```
-
-If you're using raw JDBC with no DI framework, that's the whole thing.
-
-## Coexisting with DI plugins
-
-Multiple plugins run side by side. A typical setup with Spring:
-
-```
-com.example.AppPlugin                         ← your plugin: database + schema
-org.simulatest.di.spring.SimulatestSpringPlugin  ← auto-discovered from simulatest-di-spring
-```
-
-They don't interfere. Your plugin configures the Insistence Layer. The Spring plugin boots the context, replaces the `DataSource` bean, and handles injection. Ordering doesn't matter.
+Multiple plugins run side by side. The built-in `DatabaseBootstrapPlugin`
+(ships in `simulatest-environment-core`) handles `SimulatestDatabaseSetup`
+discovery and always runs after any DI plugin so DI-owned `DataSource`
+beans win. Your own `SimulatestPlugin` slots in alongside them; ordering
+between user plugins follows ServiceLoader discovery.
 
 ## Lifecycle
 
 ```
 Suite start
   ├── ServiceLoader discovers plugins
-  ├── initialize() on each
-  │     → configure DataSource, boot DI, create schema
+  ├── initialize() on each (DI plugins first, DatabaseBootstrapPlugin last)
+  │     → DI plugins boot containers and configure InsistenceLayerFactory
+  │     → DatabaseBootstrapPlugin runs SimulatestDatabaseSetup
   ├── resolve environmentFactory()
   │     → first non-null wins (DI plugins provide these)
   ├── walk the environment tree
@@ -86,7 +70,11 @@ Suite start
 | `simulatest-di-guice` | `SimulatestGuicePlugin` | Guice injector, constructor injection |
 | `simulatest-di-jee` | `SimulatestJakartaPlugin` | Weld SE container, `@Inject` fields |
 
-All three extend `DependencyInjectionPlugin`, which handles the common plumbing: creating instances via the DI container and falling back to reflection when the container doesn't know about a class.
+All three extend `DependencyInjectionPlugin`, which handles the common
+plumbing: creating instances via the DI container and falling back to
+reflection when the container doesn't know about a class. Each one auto-
+configures the Insistence Layer from a `DataSource` bean in the
+container.
 
 ## Advanced: custom `EnvironmentLifecycle`
 
@@ -102,4 +90,6 @@ public EnvironmentLifecycle environmentLifecycle() {
 }
 ```
 
-The Insistence Layer's own savepoint management is wired through this same mechanism. You can add logging, metrics, or custom resource management alongside it.
+The Insistence Layer's own savepoint management is wired through this
+same mechanism. You can add logging, metrics, or custom resource
+management alongside it.
