@@ -1,7 +1,7 @@
 # Plugins
 
 > **For database setup, you don't need this page.** Implement
-> [[Database Setup|SimulatestDatabaseSetup]] instead — one interface,
+> [[Database Setup|SimulatestDatabaseSetup]] instead; one interface,
 > two methods, registered with one line in `META-INF/services`.
 >
 > `SimulatestPlugin` is the lower-level SPI that powers the DI plugins

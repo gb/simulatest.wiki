@@ -10,7 +10,7 @@ The core problem each plugin solves: getting the DI container to route database 
 <dependency>
     <groupId>org.simulatest</groupId>
     <artifactId>simulatest-di-spring</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -82,7 +82,7 @@ class TaskListTest {
 <dependency>
     <groupId>org.simulatest</groupId>
     <artifactId>simulatest-di-guice</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -160,7 +160,7 @@ class TransferTest {
 <dependency>
     <groupId>org.simulatest</groupId>
     <artifactId>simulatest-di-jee</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>test</scope>
 </dependency>
 <dependency>

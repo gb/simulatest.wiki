@@ -68,7 +68,7 @@ void deletingBranchWithCopiesFails() {
 
 ## Other engines
 
-Any JDBC driver with savepoint support works. The setup is always the same: implement [[Database Setup|SimulatestDatabaseSetup]] — return your `DataSource` from `dataSource()` and run schema creation in `setupSchema(DataSource)`.
+Any JDBC driver with savepoint support works. The setup is always the same: implement [[Database Setup|SimulatestDatabaseSetup]], return your `DataSource` from `dataSource()` and run schema creation in `setupSchema(DataSource)`.
 
 No framework-specific adapters needed. If `Connection.setSavepoint()` works, Simulatest works.
 

@@ -8,7 +8,7 @@ Five minutes to your first passing test.
 <dependency>
     <groupId>org.simulatest</groupId>
     <artifactId>simulatest-environment-junit-platform</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -52,7 +52,7 @@ com.example.AppDatabaseSetup
 That's the entire bootstrap. Simulatest's standard `ServiceLoader`
 discovery finds the class, calls `dataSource()`, wraps the result, then
 calls `setupSchema(...)`. See [[Database Setup]] for the full
-explanation, the DI variant (omit `dataSource()` — your container
+explanation, the DI variant (omit `dataSource()`; your container
 provides it), and other schema-creation patterns (Flyway, Liquibase,
 JPA, RunScript).
 
@@ -87,7 +87,7 @@ class StoreTest {
     }
 
     @Test void stillTwoProducts() {
-        // the delete from the previous test is gone — savepoint rolled back
+        // the delete from the previous test is gone; savepoint rolled back
         assertEquals(2, db.queryInt("SELECT COUNT(*) FROM product"));
     }
 }
@@ -99,21 +99,21 @@ class StoreTest {
 
 1. Simulatest's `ServiceLoader` discovery found `AppDatabaseSetup`
 2. Called `dataSource()`, wrapped the result in the Insistence Layer
-3. Called `setupSchema(...)` — the table is created
+3. Called `setupSchema(...)`; the table is created
 4. Pushed the outer savepoint
 5. Walked the environment tree, ran your environment once
 6. Before each test, pushed a per-test savepoint
-7. After each test, rolled back to that savepoint — leaks vanish
+7. After each test, rolled back to that savepoint; leaks vanish
 
 No `@Before`. No `@After`. No `DELETE FROM`. No `TRUNCATE`. The
 savepoint *is* the cleanup.
 
 ## Next
 
-- [[Database Setup]] — full picture: DI variants, schema patterns, why `setupSchema` exists
-- [[Reversible State]] — how the savepoint stack works
-- [[Environment Trees]] — the composition model
-- [[Dependency Injection]] — Spring, Guice, CDI, Quarkus
+- [[Database Setup]]: full picture: DI variants, schema patterns, why `setupSchema` exists
+- [[Reversible State]]: how the savepoint stack works
+- [[Environment Trees]]: the composition model
+- [[Dependency Injection]]: Spring, Guice, CDI, Quarkus
 
 For JUnit 4, swap the dependency to `simulatest-environment-junit4` and
 add `@RunWith(EnvironmentJUnitRunner.class)` to your test classes;
